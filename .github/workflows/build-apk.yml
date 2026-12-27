@@ -60,10 +60,31 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:assembleDebug --no-daemon --no-configuration-cache
 
+      - name: Align and sign APK with v1, v2 & v3 schemes
+        run: |
+          BT="$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* 2>/dev/null | sort -V | tail -n 1)"
+          echo "Using build-tools: $BT"
+          IN_APK="app/build/outputs/apk/debug/app-debug.apk"
+          ALIGNED_APK="app/build/outputs/apk/debug/app-debug-aligned.apk"
+          FINAL_APK="app/build/outputs/apk/debug/ALG-DEAD.apk"
+          rm -f "$ALIGNED_APK" "$FINAL_APK"
+          "$BT/zipalign" -P 16 -f 4 "$IN_APK" "$ALIGNED_APK" || "$BT/zipalign" -p -f 4 "$IN_APK" "$ALIGNED_APK"
+          "$BT/apksigner" sign \
+            --ks debug.keystore \
+            --ks-pass pass:android \
+            --ks-key-alias androiddebugkey \
+            --key-pass pass:android \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$FINAL_APK" \
+            "$ALIGNED_APK"
+          "$BT/apksigner" verify --verbose "$FINAL_APK"
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: ALG-DEAD-Android-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/ALG-DEAD.apk
           if-no-files-found: error
           retention-days: 30

@@ -59,8 +59,11 @@ import com.example.ui.components.*
 import com.example.ui.screens.*
 import com.example.ui.theme.*
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -72,9 +75,15 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
         )
         setContent {
-            val auth = remember { Firebase.auth }
-            val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
             val activityContext = LocalContext.current
+            val firebaseReady = remember(activityContext) {
+                runCatching { FirebaseApp.getApps(activityContext).isNotEmpty() }.getOrDefault(false)
+            }
+            val auth = remember(firebaseReady) {
+                if (firebaseReady) runCatching { Firebase.auth }.getOrNull() else null
+            }
+            val currentUser: FirebaseUser? by (auth?.authStateFlow() ?: remember { emptyFlow() })
+                .collectAsStateWithLifecycle(initialValue = auth?.currentUser)
 
             val vm: AlgDeadViewModel = viewModel(
                 factory = viewModelFactory {
@@ -82,12 +91,17 @@ class MainActivity : ComponentActivity() {
                         val app = checkNotNull(this[APPLICATION_KEY]) {
                             "APPLICATION_KEY missing from CreationExtras"
                         }
-                        val databaseId = app.getString(R.string.firestore_database_id)
-                        val db = FirebaseFirestore.getInstance(databaseId)
+                        val cloudRepo = if (firebaseReady && auth != null) {
+                            runCatching {
+                                val databaseId = app.getString(R.string.firestore_database_id)
+                                val db = FirebaseFirestore.getInstance(databaseId)
+                                CloudCacheRepository(db = db, auth = auth)
+                            }.getOrNull()
+                        } else null
                         AlgDeadViewModel(
                             localStore = LocalStore(app),
                             localCache = LocalCacheRepository(app),
-                            cloudCache = CloudCacheRepository(db = db, auth = auth)
+                            cloudCache = cloudRepo
                         )
                     }
                 }
@@ -95,8 +109,8 @@ class MainActivity : ComponentActivity() {
             val state by vm.uiState.collectAsStateWithLifecycle()
 
             // Non-blocking silent sign-in attempt on startup for returning users
-            LaunchedEffect(Unit) {
-                if (auth.currentUser == null) {
+            LaunchedEffect(auth) {
+                if (auth != null && auth.currentUser == null) {
                     val cm = CredentialManager.create(activityContext)
                     attemptAutoSignIn(
                         context = activityContext,

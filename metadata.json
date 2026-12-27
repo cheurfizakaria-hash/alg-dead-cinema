@@ -1,0 +1,6 @@
+{
+  "name": "ALG DEAD",
+  "description": "دليل الأفلام والمسلسلات والأنمي الاحترافي مع منصات البث والتريلرات والاقتراحات الذكية",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

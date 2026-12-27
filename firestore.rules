@@ -1,0 +1,381 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserAccount(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 80)) &&
+             data.regionCode is string &&
+             data.regionCode.size() >= 2 &&
+             data.regionCode.size() <= 5 &&
+             data.darkMode is bool &&
+             data.cacheCount is int &&
+             data.cacheCount >= 0 &&
+             data.cacheCount <= 100000 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidApiCacheEntry(data, userId, cacheKey) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.cacheKey is string &&
+             data.cacheKey == cacheKey &&
+             data.source in ['tmdb', 'fanart', 'home', 'providers', 'smart'] &&
+             data.endpoint is string &&
+             data.endpoint.size() >= 1 &&
+             data.endpoint.size() <= 300 &&
+             data.payload is string &&
+             data.payload.size() >= 2 &&
+             data.payload.size() <= 350000 &&
+             data.payloadSize is int &&
+             data.payloadSize >= 2 &&
+             data.payloadSize <= 350000 &&
+             data.expiresAtMs is int &&
+             data.expiresAtMs >= 0 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidSharedCacheEntry(data, cacheKey) {
+      return data.cacheKey is string &&
+             data.cacheKey == cacheKey &&
+             data.source in ['tmdb', 'fanart', 'home', 'providers', 'smart', 'search'] &&
+             data.endpoint is string &&
+             data.endpoint.size() >= 1 &&
+             data.endpoint.size() <= 300 &&
+             data.payload is string &&
+             data.payload.size() >= 2 &&
+             data.payload.size() <= 350000 &&
+             data.payloadSize is int &&
+             data.payloadSize >= 2 &&
+             data.payloadSize <= 350000 &&
+             data.expiresAtMs is int &&
+             data.expiresAtMs >= 0 &&
+             data.contributedBy is string &&
+             isValidId(data.contributedBy) &&
+             data.hitCount is int &&
+             data.hitCount >= 0 &&
+             data.hitCount <= 10000000 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidSharedCatalogItem(data, mediaKey) {
+      return data.mediaKey is string &&
+             data.mediaKey == mediaKey &&
+             data.mediaId is int &&
+             data.mediaId > 0 &&
+             data.mediaType in ['movie', 'tv'] &&
+             data.visibility == 'shared_public' &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 200 &&
+             data.originalTitle is string &&
+             data.originalTitle.size() <= 200 &&
+             (!('posterPath' in data) || (data.posterPath is string && data.posterPath.size() <= 200)) &&
+             (!('backdropPath' in data) || (data.backdropPath is string && data.backdropPath.size() <= 200)) &&
+             data.overview is string &&
+             data.overview.size() <= 2000 &&
+             (!('arabicOverview' in data) || (data.arabicOverview is string && data.arabicOverview.size() <= 2000)) &&
+             data.voteAverage is number &&
+             data.voteAverage >= 0 &&
+             data.voteAverage <= 10 &&
+             data.voteCount is int &&
+             data.voteCount >= 0 &&
+             data.releaseDate is string &&
+             data.releaseDate.size() <= 20 &&
+             data.originalLanguage is string &&
+             data.originalLanguage.size() <= 12 &&
+             data.popularity is number &&
+             data.popularity >= 0 &&
+             data.searchTokens is list &&
+             data.searchTokens.size() >= 1 &&
+             data.searchTokens.size() <= 25 &&
+             data.searchTokens[0] is string &&
+             data.contributedBy is string &&
+             isValidId(data.contributedBy) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidCinemaProfile(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.name is string &&
+             data.name.size() >= 1 &&
+             data.name.size() <= 24 &&
+             data.colorHex is int &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidWatchlistItem(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.profileId is string &&
+             isValidId(data.profileId) &&
+             data.mediaId is int &&
+             data.mediaId > 0 &&
+             data.mediaType in ['movie', 'tv'] &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 200 &&
+             data.originalTitle is string &&
+             data.originalTitle.size() <= 200 &&
+             (!('posterPath' in data) || (data.posterPath is string && data.posterPath.size() <= 200)) &&
+             data.year is string &&
+             data.year.size() <= 10 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidMediaRating(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.profileId is string &&
+             isValidId(data.profileId) &&
+             data.mediaKey is string &&
+             isValidId(data.mediaKey) &&
+             data.score is int &&
+             data.score >= 1 &&
+             data.score <= 10 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // 0A. Cross-user Shared Cloud API Cache (single-key lookup only, no bulk list scraping)
+    match /shared_cache/{cacheKey} {
+      allow get: if isSignedIn() && isValidId(cacheKey);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(cacheKey) &&
+                       incoming().keys().hasAll(['cacheKey', 'source', 'endpoint', 'payload', 'payloadSize', 'expiresAtMs', 'contributedBy', 'hitCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['cacheKey', 'source', 'endpoint', 'payload', 'payloadSize', 'expiresAtMs', 'contributedBy', 'hitCount', 'createdAt', 'updatedAt']) &&
+                       incoming().contributedBy == request.auth.uid &&
+                       incoming().hitCount == 0 &&
+                       isValidSharedCacheEntry(incoming(), cacheKey);
+
+      allow update: if isSignedIn() &&
+                       isValidId(cacheKey) &&
+                       isValidSharedCacheEntry(incoming(), cacheKey) &&
+                       incoming().cacheKey == existing().cacheKey &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Record a cache hit (saves an API call)
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['hitCount', 'updatedAt']) &&
+                          incoming().hitCount == existing().hitCount + 1) ||
+                         // Action 2: Refresh an expired entry from live API
+                         (existing().expiresAtMs <= request.time.toMillis() &&
+                          incoming().contributedBy == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['source', 'endpoint', 'payload', 'payloadSize', 'expiresAtMs', 'contributedBy', 'updatedAt']))
+                       );
+
+      allow delete: if false;
+    }
+
+    // 0B. Cross-user Shared Searchable Movie/TV Catalog
+    match /shared_catalog/{mediaKey} {
+      allow get: if isSignedIn() && isValidId(mediaKey);
+      allow list: if isSignedIn() && resource.data.visibility == 'shared_public';
+
+      allow create: if isSignedIn() &&
+                       isValidId(mediaKey) &&
+                       incoming().keys().hasAll(['mediaKey', 'mediaId', 'mediaType', 'visibility', 'title', 'originalTitle', 'overview', 'voteAverage', 'voteCount', 'releaseDate', 'originalLanguage', 'popularity', 'searchTokens', 'contributedBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['mediaKey', 'mediaId', 'mediaType', 'visibility', 'title', 'originalTitle', 'posterPath', 'backdropPath', 'overview', 'arabicOverview', 'voteAverage', 'voteCount', 'releaseDate', 'originalLanguage', 'popularity', 'searchTokens', 'contributedBy', 'createdAt', 'updatedAt']) &&
+                       incoming().contributedBy == request.auth.uid &&
+                       isValidSharedCatalogItem(incoming(), mediaKey);
+
+      allow update: if isSignedIn() &&
+                       isValidId(mediaKey) &&
+                       isValidSharedCatalogItem(incoming(), mediaKey) &&
+                       incoming().mediaKey == existing().mediaKey &&
+                       incoming().mediaId == existing().mediaId &&
+                       incoming().mediaType == existing().mediaType &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'originalTitle', 'posterPath', 'backdropPath',
+                         'overview', 'arabicOverview', 'voteAverage', 'voteCount',
+                         'releaseDate', 'originalLanguage', 'popularity',
+                         'searchTokens', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+    }
+
+    // 1. User Account metadata & preferences
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().keys().hasAll(['userId', 'regionCode', 'darkMode', 'cacheCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'regionCode', 'darkMode', 'cacheCount', 'createdAt', 'updatedAt']) &&
+                       isValidUserAccount(incoming(), userId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidUserAccount(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'regionCode', 'darkMode', 'cacheCount', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && isOwner(userId);
+
+      // 2. Per-user Cloud API Cache (fallback when API quota runs out)
+      match /api_cache/{cacheKey} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(cacheKey) && isOwner(userId);
+        allow list: if isSignedIn() && isOwner(userId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(cacheKey) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'cacheKey', 'source', 'endpoint', 'payload', 'payloadSize', 'expiresAtMs', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'cacheKey', 'source', 'endpoint', 'payload', 'payloadSize', 'expiresAtMs', 'createdAt', 'updatedAt']) &&
+                         isValidApiCacheEntry(incoming(), userId, cacheKey);
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(cacheKey) &&
+                         isOwner(userId) &&
+                         isValidApiCacheEntry(incoming(), userId, cacheKey) &&
+                         incoming().userId == existing().userId &&
+                         incoming().cacheKey == existing().cacheKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['source', 'endpoint', 'payload', 'payloadSize', 'expiresAtMs', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(cacheKey) && isOwner(userId);
+      }
+
+      // 3. Per-user Viewing Profiles
+      match /profiles/{profileId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(profileId) && isOwner(userId);
+        allow list: if isSignedIn() && isOwner(userId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(profileId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'colorHex', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'colorHex', 'createdAt', 'updatedAt']) &&
+                         isValidCinemaProfile(incoming(), userId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(profileId) &&
+                         isOwner(userId) &&
+                         isValidCinemaProfile(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'colorHex', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(profileId) && isOwner(userId);
+      }
+
+      // 4. Per-user Synced Watchlist
+      match /watchlist/{entryId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(entryId) && isOwner(userId);
+        allow list: if isSignedIn() && isOwner(userId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(entryId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'profileId', 'mediaId', 'mediaType', 'title', 'originalTitle', 'year', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'profileId', 'mediaId', 'mediaType', 'title', 'originalTitle', 'posterPath', 'year', 'createdAt', 'updatedAt']) &&
+                         isValidWatchlistItem(incoming(), userId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(entryId) &&
+                         isOwner(userId) &&
+                         isValidWatchlistItem(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().profileId == existing().profileId &&
+                         incoming().mediaId == existing().mediaId &&
+                         incoming().mediaType == existing().mediaType &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'originalTitle', 'posterPath', 'year', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(entryId) && isOwner(userId);
+      }
+
+      // 5. Per-user Synced Ratings
+      match /ratings/{ratingId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(ratingId) && isOwner(userId);
+        allow list: if isSignedIn() && isOwner(userId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(ratingId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'profileId', 'mediaKey', 'score', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'profileId', 'mediaKey', 'score', 'createdAt', 'updatedAt']) &&
+                         isValidMediaRating(incoming(), userId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(ratingId) &&
+                         isOwner(userId) &&
+                         isValidMediaRating(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().profileId == existing().profileId &&
+                         incoming().mediaKey == existing().mediaKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['score', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(ratingId) && isOwner(userId);
+      }
+    }
+  }
+}

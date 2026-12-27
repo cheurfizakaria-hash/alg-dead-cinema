@@ -1,0 +1,373 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "User Account",
+      "description": "Authenticated user preferences and cloud cache sync metadata.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this account document."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name from Google Sign-In (optional)."
+        },
+        "regionCode": {
+          "type": "string",
+          "description": "Active TMDB/watch provider region code (e.g., US, SA, AE, EG)."
+        },
+        "darkMode": {
+          "type": "boolean",
+          "description": "Preferred UI theme mode."
+        },
+        "cacheCount": {
+          "type": "integer",
+          "description": "Approximate number of API cache snapshots stored for this user."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp submitted via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp submitted via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "regionCode", "darkMode", "cacheCount", "createdAt", "updatedAt"]
+    },
+    "ApiCacheEntry": {
+      "title": "API Cache Entry",
+      "description": "Per-user cloud-cached raw JSON response from TMDB, Fanart.tv, or computed recommendations.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this cached API response."
+        },
+        "cacheKey": {
+          "type": "string",
+          "description": "Sanitized deterministic key matching the document ID."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["tmdb", "fanart", "home", "providers", "smart"],
+          "description": "Origin API or aggregation source for this cached entry."
+        },
+        "endpoint": {
+          "type": "string",
+          "description": "Human-readable endpoint identifier without API keys."
+        },
+        "payload": {
+          "type": "string",
+          "description": "Cached JSON payload string bounded to 350000 characters."
+        },
+        "payloadSize": {
+          "type": "integer",
+          "description": "Length of the cached JSON payload in characters."
+        },
+        "expiresAtMs": {
+          "type": "integer",
+          "description": "Soft freshness TTL in epoch milliseconds."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp submitted via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp submitted via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "cacheKey", "source", "endpoint", "payload", "payloadSize", "expiresAtMs", "createdAt", "updatedAt"]
+    },
+    "SharedCacheEntry": {
+      "title": "Shared Cloud API Cache Entry",
+      "description": "Cross-user shared API response cache so any movie detail or search fetched once serves all authenticated users without reusing API keys.",
+      "type": "object",
+      "properties": {
+        "cacheKey": {
+          "type": "string",
+          "description": "Deterministic SHA-256 key matching document ID."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["tmdb", "fanart", "home", "providers", "smart", "search"],
+          "description": "Origin API source category."
+        },
+        "endpoint": {
+          "type": "string",
+          "description": "Redacted endpoint identifier without API keys."
+        },
+        "payload": {
+          "type": "string",
+          "description": "Cached JSON payload bounded to 350000 characters."
+        },
+        "payloadSize": {
+          "type": "integer",
+          "description": "Length of payload in characters."
+        },
+        "expiresAtMs": {
+          "type": "integer",
+          "description": "Epoch ms after which another user may refresh this entry from live API."
+        },
+        "contributedBy": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who cached or refreshed this entry."
+        },
+        "hitCount": {
+          "type": "integer",
+          "description": "Number of times this shared entry served users without calling the API."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp submitted via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp submitted via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["cacheKey", "source", "endpoint", "payload", "payloadSize", "expiresAtMs", "contributedBy", "hitCount", "createdAt", "updatedAt"]
+    },
+    "SharedCatalogItem": {
+      "title": "Shared Movie/TV Catalog Item",
+      "description": "Structured searchable movie or TV record indexed into the shared cloud vault from user searches and browsing.",
+      "type": "object",
+      "properties": {
+        "mediaKey": {
+          "type": "string",
+          "description": "Composite key (e.g., movie_634649 or tv_1399) matching document ID."
+        },
+        "mediaId": {
+          "type": "integer",
+          "description": "TMDB numeric media identifier."
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["movie", "tv"],
+          "description": "Media type."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["shared_public"],
+          "description": "Catalog visibility marker enabling rule-verified list queries."
+        },
+        "title": {
+          "type": "string",
+          "description": "Primary display title."
+        },
+        "originalTitle": {
+          "type": "string",
+          "description": "Original work title."
+        },
+        "posterPath": {
+          "type": "string",
+          "description": "Optional TMDB poster path."
+        },
+        "backdropPath": {
+          "type": "string",
+          "description": "Optional TMDB backdrop path."
+        },
+        "overview": {
+          "type": "string",
+          "description": "English synopsis."
+        },
+        "arabicOverview": {
+          "type": "string",
+          "description": "Optional Arabic synopsis."
+        },
+        "voteAverage": {
+          "type": "number",
+          "description": "TMDB vote average (0-10)."
+        },
+        "voteCount": {
+          "type": "integer",
+          "description": "TMDB vote count."
+        },
+        "releaseDate": {
+          "type": "string",
+          "description": "Release or first air date string."
+        },
+        "originalLanguage": {
+          "type": "string",
+          "description": "ISO language code."
+        },
+        "popularity": {
+          "type": "number",
+          "description": "TMDB popularity score."
+        },
+        "searchTokens": {
+          "type": "array",
+          "description": "Normalized Arabic/English search tokens (1..25 items) for cross-user cloud search."
+        },
+        "contributedBy": {
+          "type": "string",
+          "description": "Firebase Auth UID that first added this item."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp submitted via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp submitted via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["mediaKey", "mediaId", "mediaType", "visibility", "title", "originalTitle", "overview", "voteAverage", "voteCount", "releaseDate", "originalLanguage", "popularity", "searchTokens", "contributedBy", "createdAt", "updatedAt"]
+    },
+    "CinemaProfile": {
+      "title": "Cinema Profile",
+      "description": "User-created viewing profile synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this profile."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the viewing profile."
+        },
+        "colorHex": {
+          "type": "integer",
+          "description": "ARGB hex color value stored as integer."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp submitted via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp submitted via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "colorHex", "createdAt", "updatedAt"]
+    },
+    "WatchlistItem": {
+      "title": "Watchlist Item",
+      "description": "Saved movie or TV series synced to the user's cloud watchlist.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this watchlist entry."
+        },
+        "profileId": {
+          "type": "string",
+          "description": "Profile identifier owning this watchlist entry."
+        },
+        "mediaId": {
+          "type": "integer",
+          "description": "TMDB numeric media identifier."
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["movie", "tv"],
+          "description": "Media type."
+        },
+        "title": {
+          "type": "string",
+          "description": "Localized or English display title."
+        },
+        "originalTitle": {
+          "type": "string",
+          "description": "Original work title."
+        },
+        "posterPath": {
+          "type": "string",
+          "description": "Optional TMDB poster path."
+        },
+        "year": {
+          "type": "string",
+          "description": "Release year string."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp submitted via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp submitted via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "profileId", "mediaId", "mediaType", "title", "originalTitle", "year", "createdAt", "updatedAt"]
+    },
+    "MediaRating": {
+      "title": "Media Rating",
+      "description": "User rating (1-10) for a movie or TV series.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this rating."
+        },
+        "profileId": {
+          "type": "string",
+          "description": "Profile identifier owning this rating."
+        },
+        "mediaKey": {
+          "type": "string",
+          "description": "Composite media key such as movie_550 or tv_1399."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Rating score from 1 to 10."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp submitted via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp submitted via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "profileId", "mediaKey", "score", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/shared_cache/{cacheKey}": {
+      "schema": { "$ref": "#/entities/SharedCacheEntry" },
+      "description": "Cross-user shared API JSON cache for TMDB/Fanart/search responses."
+    },
+    "/shared_catalog/{mediaKey}": {
+      "schema": { "$ref": "#/entities/SharedCatalogItem" },
+      "description": "Cross-user searchable catalog of movies and TV series indexed from searches and browsing."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "User account preferences and cloud cache sync metadata."
+    },
+    "/users/{userId}/api_cache/{cacheKey}": {
+      "schema": { "$ref": "#/entities/ApiCacheEntry" },
+      "description": "Per-user cloud cache of TMDB/Fanart API responses."
+    },
+    "/users/{userId}/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/CinemaProfile" },
+      "description": "Per-user viewing profiles."
+    },
+    "/users/{userId}/watchlist/{entryId}": {
+      "schema": { "$ref": "#/entities/WatchlistItem" },
+      "description": "Per-user synced watchlist items across profiles."
+    },
+    "/users/{userId}/ratings/{ratingId}": {
+      "schema": { "$ref": "#/entities/MediaRating" },
+      "description": "Per-user synced media ratings across profiles."
+    }
+  }
+}
